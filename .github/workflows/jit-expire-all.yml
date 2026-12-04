@@ -15,9 +15,13 @@ on:
           - monitoring
           - admin
 
+permissions:
+  contents: read
+
 jobs:
   expire-all:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
 
       - name: Validate access type and map it into full attribute name
