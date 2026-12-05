@@ -77,7 +77,8 @@
       ],
       "groupName": "GitHub Actions",
       "automerge": true,
-      "platformAutomerge": false
+      "platformAutomerge": false,
+      "rebaseWhen": "behind-base-branch"
     },
     {
       "matchUpdateTypes": [
@@ -85,7 +86,8 @@
         "pinDigest"
       ],
       "automerge": true,
-      "platformAutomerge": true
+      "platformAutomerge": true,
+      "rebaseWhen": "behind-base-branch"
     },
     {
       "matchCategories": [
@@ -102,5 +104,6 @@
     }
   ],
   "platformAutomerge": true,
-  "automergeStrategy": "squash"
+  "automergeStrategy": "squash",
+  "rebaseWhen": "conflicted"
 }
