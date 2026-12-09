@@ -1,0 +1,38 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'renovate.json'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+run-name: ${{ github.ref_name }} -> lint ( ${{ github.run_attempt }} )
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Actionlint
+        uses: hugobatista/github-actions/actionlint@v0.2.0 # v0.2.0
+        with:
+          # renovate: datasource=github-releases depName=rhysd/actionlint
+          actionlint-version: 1.7.12

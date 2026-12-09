@@ -42,8 +42,10 @@ jobs:
             IS_ALL_MODE="true"
           fi
 
-          echo "attribute=$ATTRIBUTE" >> $GITHUB_OUTPUT
-          echo "is_all_mode=$IS_ALL_MODE" >> $GITHUB_OUTPUT
+          {
+            echo "attribute=$ATTRIBUTE"
+            echo "is_all_mode=$IS_ALL_MODE"
+          } >> "$GITHUB_OUTPUT"
           if [ "$IS_ALL_MODE" = "true" ]; then
             echo "✅ Access type to be revoked: ALL JIT attributes"
           else
@@ -65,7 +67,7 @@ jobs:
           
           ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.access_token')
           echo "::add-mask::$ACCESS_TOKEN"
-          echo "access_token=$ACCESS_TOKEN" >> $GITHUB_OUTPUT
+          echo "access_token=$ACCESS_TOKEN" >> "$GITHUB_OUTPUT"
           echo "✅ OAuth token obtained"
       
       - name: Expire all JIT access
@@ -174,10 +176,12 @@ jobs:
           echo "   Skipped: $SKIPPED_COUNT"
           echo "   Failed: $FAILED_COUNT"
           
-          echo "revoked=$REVOKED_COUNT" >> $GITHUB_OUTPUT
-          echo "skipped=$SKIPPED_COUNT" >> $GITHUB_OUTPUT
-          echo "failed=$FAILED_COUNT" >> $GITHUB_OUTPUT
-          echo "revoked_devices=$REVOKED_DEVICES" >> $GITHUB_OUTPUT
+          {
+            echo "revoked=$REVOKED_COUNT"
+            echo "skipped=$SKIPPED_COUNT"
+            echo "failed=$FAILED_COUNT"
+            echo "revoked_devices=$REVOKED_DEVICES"
+          } >> "$GITHUB_OUTPUT"
           
           if [ "$FAILED_COUNT" -gt 0 ]; then
             echo "::error::❌ Failed to revoke JIT access from $FAILED_COUNT device(s)"

@@ -1,5 +1,7 @@
 # Tailscale JIT Access ⏱️
 
+[![Lint](https://img.shields.io/github/actions/workflow/status/hugobatista/tailscale-jit/lint.yml?label=Lint)](https://go.hugobatista.com/gh/tailscale-jit/actions/workflows/lint.yml)
+
 **Secure, temporary access to Tailscale resources using GitHub Actions.**
 
 Grant just-in-time access to your Tailscale-protected infrastructure with GitHub's built-in security and approvals. No persistent permissions needed.

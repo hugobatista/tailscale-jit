@@ -42,7 +42,7 @@ jobs:
             exit 1
           fi
           ATTRIBUTE="custom:${{ github.event.inputs.access_type }}_jit_granted"
-          echo "attribute=$ATTRIBUTE" >> $GITHUB_OUTPUT
+          echo "attribute=$ATTRIBUTE" >> "$GITHUB_OUTPUT"
           echo "✅ Access type to be provisioned: $ATTRIBUTE"
 
       - name: Get Tailscale OAuth token
@@ -59,7 +59,7 @@ jobs:
           
           ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.access_token')
           echo "::add-mask::$ACCESS_TOKEN"
-          echo "access_token=$ACCESS_TOKEN" >> $GITHUB_OUTPUT
+          echo "access_token=$ACCESS_TOKEN" >> "$GITHUB_OUTPUT"
           echo "✅ OAuth token obtained"
       
       - name: Lookup source device ID by hostname
@@ -72,7 +72,7 @@ jobs:
 
           # Mask hostname in logs
           echo "::add-mask::$HOSTNAME"
-          echo "hostname=$HOSTNAME" >> $GITHUB_OUTPUT
+          echo "hostname=$HOSTNAME" >> "$GITHUB_OUTPUT"
 
           DEVICES=$(curl -s -H "Authorization: Bearer $TS_ACCESS_TOKEN" \
             "https://api.tailscale.com/api/v2/tailnet/-/devices")
@@ -90,7 +90,7 @@ jobs:
           
           # Mask device ID in logs
           echo "::add-mask::$SOURCE_DEVICE_ID"
-          echo "source_device_id=$SOURCE_DEVICE_ID" >> $GITHUB_OUTPUT
+          echo "source_device_id=$SOURCE_DEVICE_ID" >> "$GITHUB_OUTPUT"
           echo "✅ Found device ID"
       
       - name: Add JIT attribute to source device
@@ -113,13 +113,13 @@ jobs:
           if [ "$HTTP_CODE" = "200" ]; then
             echo "✅ SSH access GRANTED for ${DURATION}m (Expires: $EXPIRY)"
             echo "::notice::⏰ Expires: $EXPIRY"
-            echo "expiry=$EXPIRY" >> $GITHUB_OUTPUT
-            echo "success=true" >> $GITHUB_OUTPUT
+            echo "expiry=$EXPIRY" >> "$GITHUB_OUTPUT"
+            echo "success=true" >> "$GITHUB_OUTPUT"
           else
             echo "::error::❌ Failed (HTTP $HTTP_CODE)"
             RESPONSE_BODY="${RESPONSE:0:${#RESPONSE}-3}"
             echo "Response: $RESPONSE_BODY"
-            echo "success=false" >> $GITHUB_OUTPUT
+            echo "success=false" >> "$GITHUB_OUTPUT"
             exit 1
           fi
       

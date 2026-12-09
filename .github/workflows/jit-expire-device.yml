@@ -46,8 +46,10 @@ jobs:
             IS_ALL_MODE="true"
           fi
 
-          echo "attribute=$ATTRIBUTE" >> $GITHUB_OUTPUT
-          echo "is_all_mode=$IS_ALL_MODE" >> $GITHUB_OUTPUT
+          {
+            echo "attribute=$ATTRIBUTE"
+            echo "is_all_mode=$IS_ALL_MODE"
+          } >> "$GITHUB_OUTPUT"
           if [ "$IS_ALL_MODE" = "true" ]; then
             echo "✅ Access type to be revoked: ALL JIT attributes"
           else
@@ -69,7 +71,7 @@ jobs:
           
           ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.access_token')
           echo "::add-mask::$ACCESS_TOKEN"
-          echo "access_token=$ACCESS_TOKEN" >> $GITHUB_OUTPUT
+          echo "access_token=$ACCESS_TOKEN" >> "$GITHUB_OUTPUT"
           echo "✅ OAuth token obtained"
       
       - name: Lookup source device ID by hostname
@@ -82,7 +84,7 @@ jobs:
 
           # Mask hostname in logs
           echo "::add-mask::$HOSTNAME"
-          echo "hostname=$HOSTNAME" >> $GITHUB_OUTPUT
+          echo "hostname=$HOSTNAME" >> "$GITHUB_OUTPUT"
 
           DEVICES=$(curl -s -H "Authorization: Bearer $TS_ACCESS_TOKEN" \
             "https://api.tailscale.com/api/v2/tailnet/-/devices")
@@ -100,7 +102,7 @@ jobs:
           
           # Mask device ID in logs
           echo "::add-mask::$SOURCE_DEVICE_ID"
-          echo "source_device_id=$SOURCE_DEVICE_ID" >> $GITHUB_OUTPUT
+          echo "source_device_id=$SOURCE_DEVICE_ID" >> "$GITHUB_OUTPUT"
           echo "✅ Found device ID"
       
       - name: Expire JIT access
@@ -154,14 +156,16 @@ jobs:
           
           if [ -z "$REVOKED_ATTRS" ] && [ -n "$FAILED_ATTRS" ]; then
             echo "::error::❌ Failed to revoke JIT attributes: $FAILED_ATTRS"
-            echo "success=false" >> $GITHUB_OUTPUT
+            echo "success=false" >> "$GITHUB_OUTPUT"
             exit 1
           fi
           
           echo "✅ JIT access REVOKED!"
-          echo "revoked_attributes=$REVOKED_ATTRS" >> $GITHUB_OUTPUT
-          echo "access_types_revoked=$ACCESS_TYPES_REVOKED" >> $GITHUB_OUTPUT
-          echo "success=true" >> $GITHUB_OUTPUT
+          {
+            echo "revoked_attributes=$REVOKED_ATTRS"
+            echo "access_types_revoked=$ACCESS_TYPES_REVOKED"
+            echo "success=true"
+          } >> "$GITHUB_OUTPUT"
       
       - name: Send Telegram notification
         if: always()
