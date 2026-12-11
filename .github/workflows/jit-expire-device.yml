@@ -29,18 +29,20 @@ jobs:
 
       - name: Validate access type and map it into full attribute name
         id: validate-access-type
+        env:
+          ACCESS_TYPE: ${{ github.event.inputs.access_type }}
         run: |
 
           # validate access type is on the allowed list
           # NOTE: if you updated the list of access types in the workflow_dispatch inputs, make sure to also update this validation logic and the README documentation
-          if [[ ! "ssh arr monitoring admin all" =~ "${{ github.event.inputs.access_type }}" ]]; then
+          if [[ ! "ssh arr monitoring admin all" =~ $ACCESS_TYPE ]]; then
             echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin, all."
             exit 1
           fi
           IS_ALL_MODE="false"
 
-          if [ "${{ github.event.inputs.access_type }}" != "all" ]; then
-            ATTRIBUTE="custom:${{ github.event.inputs.access_type }}_jit_granted"
+          if [ "$ACCESS_TYPE" != "all" ]; then
+            ATTRIBUTE="custom:$ACCESS_TYPE_jit_granted"
           else
             ATTRIBUTE=""
             IS_ALL_MODE="true"
@@ -76,11 +78,13 @@ jobs:
       
       - name: Lookup source device ID by hostname
         id: source-lookup
+        env:
+          OAUTH_ACCESS_TOKEN: ${{ steps.oauth.outputs.access_token }}
         run: |
           # Read hostname directly from the event payload
           # this ensures we don't output it in logs accidentally before masking
           HOSTNAME=$(jq -r '.inputs.source_hostname' "$GITHUB_EVENT_PATH")
-          TS_ACCESS_TOKEN="${{ steps.oauth.outputs.access_token }}"
+          TS_ACCESS_TOKEN="$OAUTH_ACCESS_TOKEN"
 
           # Mask hostname in logs
           echo "::add-mask::$HOSTNAME"
@@ -107,11 +111,14 @@ jobs:
       
       - name: Expire JIT access
         id: revoke
+        env:
+          ACCESS_TYPE_ATTRIBUTE: ${{ steps.validate-access-type.outputs.attribute }}
+          IS_ALL_MODE: ${{ steps.validate-access-type.outputs.is_all_mode }}
+          OAUTH_ACCESS_TOKEN: ${{ steps.oauth.outputs.access_token }}
+          SOURCE_DEVICE_ID: ${{ steps.source-lookup.outputs.source_device_id }}
         run: |
-          ATTRIBUTE="${{ steps.validate-access-type.outputs.attribute }}"
-          IS_ALL_MODE="${{ steps.validate-access-type.outputs.is_all_mode }}"
-          TS_ACCESS_TOKEN="${{ steps.oauth.outputs.access_token }}"
-          SOURCE_DEVICE_ID="${{ steps.source-lookup.outputs.source_device_id }}"
+          ATTRIBUTE="$ACCESS_TYPE_ATTRIBUTE"
+          TS_ACCESS_TOKEN="$OAUTH_ACCESS_TOKEN"
           
           # Build attributes array based on mode
           if [ "$IS_ALL_MODE" = "true" ]; then
@@ -172,6 +179,11 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SOURCE_HOSTNAME: ${{ steps.source-lookup.outputs.hostname }}
+          SOURCE_DEVICE_ID: ${{ steps.source-lookup.outputs.source_device_id }}
+          ACCESS_TYPE: ${{ github.event.inputs.access_type }}
+          ACCESS_TYPES_REVOKED: ${{ steps.revoke.outputs.access_types_revoked }}
+          REVOKE_SUCCESS: ${{ steps.revoke.outputs.success }}
         run: |
           
           echo "::add-mask::$TELEGRAM_BOT_TOKEN"
@@ -183,15 +195,11 @@ jobs:
             exit 0
           fi
 
-          HOSTNAME="${{ steps.source-lookup.outputs.hostname }}"
-          SOURCE_DEVICE_ID="${{ steps.source-lookup.outputs.source_device_id }}"
+          HOSTNAME="$SOURCE_HOSTNAME"
 
           ACTOR="${{ github.actor }}"
-          ACCESS_TYPE="${{ github.event.inputs.access_type }}"
-          ACCESS_TYPES_REVOKED="${{ steps.revoke.outputs.access_types_revoked }}"
 
           STATUS="${{ job.status }}"
-          REVOKE_SUCCESS="${{ steps.revoke.outputs.success }}"
           if [ "$STATUS" = "success" ] && [ "$REVOKE_SUCCESS" = "true" ]; then
             if [ "$ACCESS_TYPE" = "all" ] && [ -n "$ACCESS_TYPES_REVOKED" ]; then
               MESSAGE='✅ JIT Access <b>REVOKED</b>%0A👤 <code>'$ACTOR'</code>%0A🔐 <b>All Access Types</b>%0A📋 <code>'$ACCESS_TYPES_REVOKED'</code>%0A💻 <code>'$HOSTNAME' ('$SOURCE_DEVICE_ID')</code>%0A🔗 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'

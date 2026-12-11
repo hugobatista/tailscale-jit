@@ -33,15 +33,17 @@ jobs:
 
       - name: Validate access type and map it into full attribute name
         id: validate-access-type
+        env:
+          ACCESS_TYPE: ${{ github.event.inputs.access_type }}
         run: |
 
           # validate access type is on the allowed list
           # NOTE: if you updated the list of access types in the workflow_dispatch inputs, make sure to also update this validation logic and the README documentation
-          if [[ ! "ssh arr monitoring admin" =~ "${{ github.event.inputs.access_type }}" ]]; then
+          if [[ ! "ssh arr monitoring admin" =~ $ACCESS_TYPE ]]; then
             echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin."
             exit 1
           fi
-          ATTRIBUTE="custom:${{ github.event.inputs.access_type }}_jit_granted"
+          ATTRIBUTE="custom:$ACCESS_TYPE_jit_granted"
           echo "attribute=$ATTRIBUTE" >> "$GITHUB_OUTPUT"
           echo "✅ Access type to be provisioned: $ATTRIBUTE"
 
@@ -64,11 +66,13 @@ jobs:
       
       - name: Lookup source device ID by hostname
         id: source-lookup
+        env:
+          OAUTH_ACCESS_TOKEN: ${{ steps.oauth.outputs.access_token }}
         run: |
           # Read hostname directly from the event payload
           # this ensures we don't output it in logs accidentally before masking
           HOSTNAME=$(jq -r '.inputs.source_hostname' "$GITHUB_EVENT_PATH")
-          TS_ACCESS_TOKEN="${{ steps.oauth.outputs.access_token }}"
+          TS_ACCESS_TOKEN="$OAUTH_ACCESS_TOKEN"
 
           # Mask hostname in logs
           echo "::add-mask::$HOSTNAME"
@@ -95,11 +99,15 @@ jobs:
       
       - name: Add JIT attribute to source device
         id: grant
+        env:
+          DURATION_MINUTES: ${{ github.event.inputs.duration_minutes || 30 }}
+          OAUTH_ACCESS_TOKEN: ${{ steps.oauth.outputs.access_token }}
+          SOURCE_DEVICE_ID: ${{ steps.source-lookup.outputs.source_device_id }}
+          ACCESS_TYPE_ATTRIBUTE: ${{ steps.validate-access-type.outputs.attribute }}
         run: |
-          DURATION="${{ github.event.inputs.duration_minutes || 30 }}"
-          TS_ACCESS_TOKEN="${{ steps.oauth.outputs.access_token }}"
-          SOURCE_DEVICE_ID="${{ steps.source-lookup.outputs.source_device_id }}"
-          ATTRIBUTE="${{ steps.validate-access-type.outputs.attribute }}"
+          DURATION="$DURATION_MINUTES"
+          TS_ACCESS_TOKEN="$OAUTH_ACCESS_TOKEN"
+          ATTRIBUTE="$ACCESS_TYPE_ATTRIBUTE"
           EXPIRY=$(date -u -d "+${DURATION} minutes" --iso-8601=seconds)
           
           RESPONSE=$(curl -s -w "%{http_code}" -X POST \
@@ -128,6 +136,10 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SOURCE_HOSTNAME: ${{ steps.source-lookup.outputs.hostname }}
+          SOURCE_DEVICE_ID: ${{ steps.source-lookup.outputs.source_device_id }}
+          ACCESS_TYPE: ${{ github.event.inputs.access_type }}
+          EXPIRY: ${{ steps.grant.outputs.expiry }}
         run: |
           
           echo "::add-mask::$TELEGRAM_BOT_TOKEN"
@@ -139,14 +151,11 @@ jobs:
             exit 0
           fi
 
-          HOSTNAME="${{ steps.source-lookup.outputs.hostname }}"
-          SOURCE_DEVICE_ID="${{ steps.source-lookup.outputs.source_device_id }}"
+          HOSTNAME="$SOURCE_HOSTNAME"
 
           ACTOR="${{ github.actor }}"
-          ACCESS_TYPE="${{ github.event.inputs.access_type }}"
 
           STATUS="${{ job.status }}"
-          EXPIRY="${{ steps.grant.outputs.expiry }}"
           if [ "$STATUS" = "success" ] && [ ! -z "$EXPIRY" ]; then
             MESSAGE='✅ JIT Access <b>GRANTED</b>%0A👤 <code>'$ACTOR'</code>%0A🔐 <code>'$ACCESS_TYPE'</code>%0A💻 <code>'$HOSTNAME' ('$SOURCE_DEVICE_ID')</code>%0A⏰ Expires: <code>'$EXPIRY'</code>%0A⚠️ <a href="${{ github.server_url }}/${{ github.repository }}/actions/workflows/jit-expire-all.yml">Revoke All</a>%0A🔗 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
           else

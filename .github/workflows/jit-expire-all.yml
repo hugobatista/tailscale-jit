@@ -26,17 +26,19 @@ jobs:
 
       - name: Validate access type and map it into full attribute name
         id: validate-access-type
+        env:
+          ACCESS_TYPE: ${{ github.event.inputs.access_type }}
         run: |
 
           # validate access type is on the allowed list
           # NOTE: if you updated the list of access types in the workflow_dispatch inputs, make sure to also update this validation logic and the README documentation
-          if [[ ! "ssh arr monitoring admin all" =~ "${{ github.event.inputs.access_type }}" ]]; then
+          if [[ ! "ssh arr monitoring admin all" =~ $ACCESS_TYPE ]]; then
             echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin."
             exit 1
           fi
           IS_ALL_MODE="false"
-          if [ "${{ github.event.inputs.access_type }}" != "all" ]; then
-            ATTRIBUTE="custom:${{ github.event.inputs.access_type }}_jit_granted"
+          if [ "$ACCESS_TYPE" != "all" ]; then
+            ATTRIBUTE="custom:$ACCESS_TYPE_jit_granted"
           else
             ATTRIBUTE=""
             IS_ALL_MODE="true"
@@ -72,12 +74,15 @@ jobs:
       
       - name: Expire all JIT access
         id: expire
+        env:
+          OAUTH_ACCESS_TOKEN: ${{ steps.oauth.outputs.access_token }}
+          ACCESS_TYPE_ATTRIBUTE: ${{ steps.validate-access-type.outputs.attribute }}
+          IS_ALL_MODE: ${{ steps.validate-access-type.outputs.is_all_mode }}
         run: |
           set +e  # Don't exit on errors; handle them manually
 
-          TS_ACCESS_TOKEN="${{ steps.oauth.outputs.access_token }}"
-          ATTRIBUTE="${{ steps.validate-access-type.outputs.attribute }}"
-          IS_ALL_MODE="${{ steps.validate-access-type.outputs.is_all_mode }}"
+          TS_ACCESS_TOKEN="$OAUTH_ACCESS_TOKEN"
+          ATTRIBUTE="$ACCESS_TYPE_ATTRIBUTE"
           
           echo "🔍 Fetching all devices in tailnet..."
           DEVICES=$(curl -s -H "Authorization: Bearer $TS_ACCESS_TOKEN" \
@@ -201,11 +206,15 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ACCESS_TYPE: ${{ github.event.inputs.access_type }}
+          REVOKED: ${{ steps.expire.outputs.revoked }}
+          SKIPPED: ${{ steps.expire.outputs.skipped }}
+          FAILED: ${{ steps.expire.outputs.failed }}
+          REVOKED_DEVICES: ${{ steps.expire.outputs.revoked_devices }}
         run: |
           echo "::add-mask::$TELEGRAM_BOT_TOKEN"
           echo "::add-mask::$TELEGRAM_CHAT_ID"
           ACTOR="${{ github.actor }}"
-          ACCESS_TYPE="${{ github.event.inputs.access_type }}"
 
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
             echo "::warning::⚠️ Telegram secrets not configured. Skipping notification."
@@ -214,10 +223,6 @@ jobs:
           fi
 
           STATUS="${{ job.status }}"
-          REVOKED="${{ steps.expire.outputs.revoked }}"
-          SKIPPED="${{ steps.expire.outputs.skipped }}"
-          FAILED="${{ steps.expire.outputs.failed }}"
-          REVOKED_DEVICES="${{ steps.expire.outputs.revoked_devices }}"
           echo "::add-mask::$REVOKED_DEVICES"
           
           if [ -z "$REVOKED_DEVICES" ]; then
