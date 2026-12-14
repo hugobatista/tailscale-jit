@@ -32,13 +32,16 @@ jobs:
 
           # validate access type is on the allowed list
           # NOTE: if you updated the list of access types in the workflow_dispatch inputs, make sure to also update this validation logic and the README documentation
-          if [[ ! "ssh arr monitoring admin all" =~ $ACCESS_TYPE ]]; then
-            echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin."
-            exit 1
-          fi
+          case "$ACCESS_TYPE" in
+            ssh|arr|monitoring|admin|all) ;;
+            *)
+              echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin, all."
+              exit 1
+              ;;
+          esac
           IS_ALL_MODE="false"
           if [ "$ACCESS_TYPE" != "all" ]; then
-            ATTRIBUTE="custom:$ACCESS_TYPE_jit_granted"
+            ATTRIBUTE="custom:${ACCESS_TYPE}_jit_granted"
           else
             ATTRIBUTE=""
             IS_ALL_MODE="true"

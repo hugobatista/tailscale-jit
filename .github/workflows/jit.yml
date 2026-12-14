@@ -39,11 +39,14 @@ jobs:
 
           # validate access type is on the allowed list
           # NOTE: if you updated the list of access types in the workflow_dispatch inputs, make sure to also update this validation logic and the README documentation
-          if [[ ! "ssh arr monitoring admin" =~ $ACCESS_TYPE ]]; then
-            echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin."
-            exit 1
-          fi
-          ATTRIBUTE="custom:$ACCESS_TYPE_jit_granted"
+          case "$ACCESS_TYPE" in
+            ssh|arr|monitoring|admin) ;;
+            *)
+              echo "::error::Invalid access type. Must be one of: ssh, arr, monitoring, admin."
+              exit 1
+              ;;
+          esac
+          ATTRIBUTE="custom:${ACCESS_TYPE}_jit_granted"
           echo "attribute=$ATTRIBUTE" >> "$GITHUB_OUTPUT"
           echo "✅ Access type to be provisioned: $ATTRIBUTE"
 
